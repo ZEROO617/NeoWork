@@ -3,6 +3,7 @@ import {analyze} from './ai.js';
 import {readKey} from './secrets.js';
 import {emptyDocument,manualChange,apiDocument,stageRefresh,isDirty} from '../public/document.js';
 import {messages as sampleMessages} from '../public/data.js';
+import {demoMessages} from '../public/demo.js';
 const reply=(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers}});
 const fault=(code,status=400)=>Object.assign(new Error(code),{status});
 const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))).map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -117,6 +118,11 @@ async function handleAdmin(request,db,action,env){
   const rows=(await db.prepare('SELECT a.id,a.name,a.role,a.created_at, (SELECT COUNT(*) FROM chat_account_sessions x WHERE x.account_id=a.id AND x.expires_at>?) AS active_sessions FROM chat_accounts a ORDER BY a.created_at DESC LIMIT 1000').bind(Date.now()).all()).results;
   return reply({users:rows.map(row=>({id:row.id,name:row.name,role:row.role,createdAt:row.created_at,activeSessions:row.active_sessions}))});
  }
+ if(action==='seed-demo'&&request.method==='POST'){
+  const data=await readBody(request);if(data.confirm!=='ADD_DEMO_EXAMPLES')throw fault('demo_confirmation_required',400);
+  const result=await db.batch(demoMessages.map(message=>db.prepare('INSERT OR IGNORE INTO chat_messages(id,room_id,member_id,client_id,name,body,time) VALUES(?,?,?,?,?,?,?)').bind(message.id,'demo',null,null,message.name,message.text,message.time)));
+  return reply({added:result.reduce((sum,row)=>sum+row.meta.changes,0),room:'demo',total:demoMessages.length});
+ }
  if(action==='reset-conversations'&&request.method==='POST'){
   const data=await readBody(request);if(data.confirm!=='RESET_CONVERSATIONS_KEEP_ACCOUNTS')throw fault('reset_confirmation_required',400);
   const document={...emptyDocument(),resetId:crypto.randomUUID()};
@@ -184,7 +190,7 @@ async function sharedAI(request,env,data,kind){
  finally{await db.prepare('UPDATE chat_documents SET lock_token=NULL,lock_until=0 WHERE room_id=? AND lock_token=?').bind(room,token).run()}
 }
 export async function handleRooms(request,env){
- const url=new URL(request.url),path=url.pathname,admin=path.match(/^\/api\/admin\/(users|delete|reset-conversations)$/),auth=path.match(/^\/api\/auth\/(me|register|login|logout|rename)$/),ai=['/api/summary','/api/ai'].includes(path),route=path==='/api/rooms'||path.startsWith('/api/rooms/');
+ const url=new URL(request.url),path=url.pathname,admin=path.match(/^\/api\/admin\/(users|delete|reset-conversations|seed-demo)$/),auth=path.match(/^\/api\/auth\/(me|register|login|logout|rename)$/),ai=['/api/summary','/api/ai'].includes(path),route=path==='/api/rooms'||path.startsWith('/api/rooms/');
  if(!route&&!ai&&!auth&&!admin)return null;if(!env.DB)return route?reply({error:'shared_storage_unavailable'},503):null;
  try{
   await initialize(env.DB);const db=env.DB;if(auth)return await handleAccount(request,db,auth[1],env);if(admin)return await handleAdmin(request,db,admin[1],env);await session(request,db);

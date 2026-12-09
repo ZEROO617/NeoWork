@@ -23,3 +23,12 @@ test('admin site reset removes custom rooms, all conversations and attachments w
  assert.deepEqual((await db.prepare('SELECT * FROM chat_accounts ORDER BY id').all()).results,before);assert.deepEqual((await db.prepare('SELECT * FROM chat_account_sessions ORDER BY id').all()).results,sessions);assert.ok((await (await request('/api/auth/me',a)).json()).account);
  for(const row of (await db.prepare('SELECT body,lock_token,lock_until FROM chat_documents').all()).results){const doc=JSON.parse(row.body);for(const section of ['topics','decisions','tasks','history','tombstones','processed'])assert.deepEqual(doc[section],[]);assert.deepEqual(doc.evidence,{});assert.ok(doc.resetId);assert.equal(row.lock_token,null);assert.equal(row.lock_until,0)}
 });
+
+test('admin demo seeding adds only fictional demo messages, is idempotent and preserves users and other rooms',async()=>{
+ const data={confirm:'ADD_DEMO_EXAMPLES'};assert.equal((await request('/api/admin/seed-demo',a,data)).status,403);const admin={};assert.equal((await request('/api/auth/login',admin,{nickname:'admin',password:'adm1n'})).status,200);
+ assert.equal((await request('/api/admin/seed-demo',admin,{confirm:'wrong'})).status,400);
+ const accounts=(await db.prepare('SELECT * FROM chat_accounts ORDER BY id').all()).results;const docs=(await db.prepare('SELECT * FROM chat_documents ORDER BY room_id').all()).results;
+ const first=await request('/api/admin/seed-demo',admin,data);assert.equal(first.status,200);assert.equal((await first.json()).added,50);assert.equal((await (await request('/api/admin/seed-demo',admin,data)).json()).added,0);
+ assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM chat_messages WHERE room_id='demo'").first()).n,50);assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM chat_messages WHERE room_id='team'").first()).n,0);assert.deepEqual((await db.prepare('SELECT * FROM chat_accounts ORDER BY id').all()).results,accounts);assert.deepEqual((await db.prepare('SELECT * FROM chat_documents ORDER BY room_id').all()).results,docs);
+ const rows=(await db.prepare("SELECT member_id,name,body FROM chat_messages WHERE room_id='demo' ORDER BY seq").all()).results;assert.equal(new Set(rows.map(x=>x.name)).size,4);assert.ok(rows.every(x=>x.member_id===null));assert.ok(rows.some(x=>x.body.includes('決定')||x.body.includes('결정은 취소')));
+});

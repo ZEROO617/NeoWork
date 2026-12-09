@@ -273,5 +273,5 @@ export async function handleRooms(request,env){
    const doc=manualChange(row.document,data.section,data.id,data.fields||{},await allMessages(db,room),member.name,data.remove===true);return reply(await storeDocument(db,room,doc,row.revision));
   }
   return reply({error:'method_not_allowed'},405);
- }catch(error){const status=error.status||(['invalid_text','invalid_status','invalid_section','missing_item','invalid_context','invalid_question'].includes(error.message)?400:502);const safe=error.status||status===400?error.message:error.message==='rate_limited'?'rate_limited':'chat_unavailable';console.error(JSON.stringify({event:'chat_request_failed',status,code:safe}));return reply({error:safe},status)}
+ }catch(error){const status=error.status||(error.message==='provider_timeout'?504:['invalid_text','invalid_status','invalid_section','missing_item','invalid_context','invalid_question'].includes(error.message)?400:502);const safe=error.status||status===400||error.message==='provider_timeout'?error.message:error.message==='rate_limited'?'rate_limited':'chat_unavailable';console.error(JSON.stringify({event:'chat_request_failed',status,code:safe}));return reply({error:safe},status)}
 }

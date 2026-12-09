@@ -1,11 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {emptyDocument,validDocument,pendingMessages,isDirty,manualChange,applyOperations,apiDocument,requestBatches,signature,stageRefresh} from '../public/document.js';
+import {emptyDocument,validDocument,pendingMessages,isDirty,manualChange,applyOperations,apiDocument,requestBatches,signature,stageRefresh,needsOverviewRepair,ensureOverview} from '../public/document.js';
 import {cleanOperations,validatePrevious} from '../worker/updates.js';
 const m=(id,text)=>({id,room:'project',name:'민지',text,time:'2026-11-19T01:00:00Z'});
 const original=m('a','파일 업로드 기능은 MVP에서 제외하기로 결정했습니다.');
 const cancel=m('b','기존 파일 업로드 제외 결정은 취소합니다. 포함 여부는 다시 논의합시다.');
 const op=(fields={})=>({action:'upsert',section:'decisions',id:'',text:'파일 업로드 제외',name:'',due:'',status:'확인 불가',reason:'최초 결정',sources:['a'],...fields});
-function initial(){return applyOperations(emptyDocument(),[op()],[original],0)}
+function initial(){return applyOperations(emptyDocument(),[op(),op({section:'topics',text:'MVP 범위를 정리하고 있습니다.'})],[original],0)}
 test('new messages mark dirty without replacing the previous document',()=>{const d=initial();d.processed=[signature(original)];d.updatedAt='2026-11-19T01:00:00Z';assert.equal(isDirty(d,[original]),false);assert.equal(isDirty(d,[original,cancel]),true);assert.equal(d.decisions[0].text,'파일 업로드 제외');assert.deepEqual(pendingMessages(d,[original,cancel]).map(m=>m.id),['b'])});
 test('cancellation archives the old decision without asserting its opposite',()=>{const d=initial(),id=d.decisions[0].id;const next=applyOperations(d,cleanOperations({operations:[op({id,action:'cancel',text:'',sources:['a','b'],reason:'후속 대화에서 취소'})]},apiDocument(d),[cancel],1).operations,[cancel],1);assert.equal(next.decisions.length,0);assert.equal(next.history.length,1);assert.equal(next.history[0].state,'cancelled');assert.equal(next.history[0].text,'파일 업로드 제외');assert.ok(next.evidence.a);assert.ok(next.evidence.b);assert.equal(d.history.length,0)});
 test('changed decisions are archived even when the provider calls them upserts',()=>{const d=initial(),id=d.decisions[0].id,msg=m('b','파일 업로드를 MVP에 포함하기로 다시 결정했습니다.');const result=cleanOperations({operations:[op({id,text:'파일 업로드 포함',sources:['a','b']})]},apiDocument(d),[msg],1);assert.equal(result.operations[0].action,'supersede');const next=applyOperations(d,result.operations,[msg],1);assert.equal(next.decisions[0].id,id);assert.equal(next.decisions[0].text,'파일 업로드 포함');assert.equal(next.history[0].state,'superseded')});
@@ -30,4 +30,24 @@ test('legacy combined decisions can be split on explicit refresh even without ne
 test('decision format refresh still protects direct edits against replayed old chat',async()=>{
  let base=initial();const id=base.decisions[0].id;base=manualChange(base,'decisions',id,{text:'사용자가 정한 범위'},[original],'민지');base=applyOperations(base,[op({text:'다른 AI 결정'})],[original],0);delete base.decisionFormatVersion;base.processed=[signature(original)];base.updatedAt=new Date().toISOString();
  const result=await stageRefresh(base,[original],'project','민지',async()=>({operations:[op({id,text:'과거 대화로 덮기'})]}));assert.equal(result.decisions.find(x=>x.id===id).text,'사용자가 정한 범위');assert.equal(result.decisions.find(x=>x.id===id).origin,'manual');
+});
+
+test('a completed document with missing overview repairs without another provider call',async()=>{
+ const base=initial();base.topics=[];base.processed=[signature(original)];base.updatedAt=new Date().toISOString();assert.equal(needsOverviewRepair(base),true);assert.equal(isDirty(base,[original]),true);
+ const result=await stageRefresh(base,[original],'project','민지',async()=>{throw Error('repair must not call provider')});assert.equal(result.topics[0].text,base.decisions[0].text);assert.deepEqual(result.topics[0].sources,['a']);assert.deepEqual(result.decisions,base.decisions);assert.deepEqual(result.tasks,base.tasks);assert.equal(isDirty(result,[original]),false);assert.deepEqual(base.topics,[]);
+});
+test('initial generation fills an omitted overview from current cited decisions and task status',async()=>{
+ const all=[original,m('done','검증 작업을 완료했습니다.')];const result=await stageRefresh(emptyDocument(),all,'project','민지',async()=>({operations:[op(),op({section:'tasks',text:'검증 작업',name:'민지',status:'완료',sources:['done']})]}));assert.ok(result.topics.length>0&&result.topics.length<=3);assert.ok(result.topics.some(item=>item.text.includes('1개 완료')));assert.ok(result.topics.every(item=>item.sources.every(id=>Object.hasOwn(result.evidence,id))));
+});
+test('overview fallback preserves manual topics and intentional deletions, and excludes cancelled history',()=>{
+ let base=initial();base=manualChange(base,'topics',base.topics[0].id,{},[original],'민지',true);base.processed=[signature(original)];base.updatedAt=new Date().toISOString();base.syncedRevision=base.revision;assert.equal(needsOverviewRepair(base),false);assert.deepEqual(ensureOverview(base).topics,[]);
+ const manual=manualChange(initial(),'topics',null,{text:'직접 쓴 핵심 요약'},[original],'민지');assert.deepEqual(ensureOverview(manual).topics,manual.topics);
+ const cancelled=emptyDocument();cancelled.history=[{text:'취소된 결정을 되살리면 안 됩니다.',sources:['a']}];cancelled.evidence={a:original};assert.deepEqual(ensureOverview(cancelled).topics,[]);
+});
+test('derived overview follows replacements instead of retaining cancelled active facts',()=>{
+ let base=initial();base.topics=[];base=ensureOverview(base);const id=base.decisions[0].id;const updated=applyOperations(base,[op({id,text:'파일 업로드 포함',sources:['a','b']})],[m('b','파일 업로드를 포함합니다.')],1);const repaired=ensureOverview(updated);assert.equal(repaired.topics[0].text,'파일 업로드 포함');assert.ok(!repaired.topics.some(item=>item.text==='파일 업로드 제외'));
+});
+
+test('a partially deleted derived overview entry does not reappear during fallback maintenance',()=>{
+ let base=initial();base.topics=[];base=applyOperations(base,[op({section:'tasks',text:'업무 확인',name:'민지',status:'진행 중'})],[original],0);base=ensureOverview(base);const removed=base.topics[0].id;base=manualChange(base,'topics',removed,{},[original],'민지',true);const maintained=ensureOverview(base);assert.ok(!maintained.topics.some(item=>item.id===removed));assert.ok(maintained.topics.some(item=>item.id==='overview-task-status'));
 });

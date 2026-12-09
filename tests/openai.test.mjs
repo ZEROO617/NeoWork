@@ -20,3 +20,8 @@ test('update ID constraints include active and deleted records but never message
 test('explicit decision repair permits historical AI formatting without relaxing manual protection',async()=>{
  await analyze({room:'project',messages,mode:'update',offset:0,restructureDecisions:true},'summary','test-key','gpt-4.1-mini',async(url,init)=>{const instructions=JSON.parse(init.body).instructions;assert.match(instructions,/DECISION FORMAT REPAIR/);assert.match(instructions,/exactly ONE independently actionable decision/);assert.match(instructions,/manualCursor protections/);return Response.json({status:'completed',output:[{content:[{type:'output_text',text:'{"operations":[]}'}]}]})});
 });
+test('provider timeout is classified explicitly and transport errors do not expose diagnostics',async()=>{
+ const context={room:'project',messages,question:'진행 상황은?'};
+ await assert.rejects(analyze(context,'search','test-key','gpt-4.1-mini',async()=>{throw new DOMException('timed out','TimeoutError')}),/^Error: provider_timeout$/);
+ await assert.rejects(analyze(context,'search','test-key','gpt-4.1-mini',async()=>{throw Error('private transport diagnostic')}),/^Error: provider_unavailable$/);
+});

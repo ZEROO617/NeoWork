@@ -81,7 +81,7 @@ async function stageRefresh(base,messages,room,user,request,onProgress=()=>{}){
 
 
 const {emptyDocument,manualChange,apiDocument,stageRefresh,isDirty}=documentModel;
-const sampleMessages=[{"id":"m1","room":"project","name":"김민지","text":"좋은 아침이에요! 🌿 이번 주 MVP 진행 상황을 여기서 같이 정리해 봐요. 목요일까지 핵심 기능을 완성하는 게 목표입니다.","time":"2026-11-26T10:00:00.000Z"},{"id":"m2","room":"project","name":"박준호","text":"채팅 기능이랑 메시지 저장은 제가 맡을게요. 수요일까지 구현하겠습니다.","time":"2026-11-26T10:02:00.000Z"},{"id":"m3","room":"project","name":"이서연","text":"저는 채팅 화면 UI 디자인을 담당할게요. 오늘 오후까지 시안 정리해서 공유하겠습니다!","time":"2026-11-26T10:04:00.000Z"},{"id":"m4","room":"project","name":"김민지","text":"좋아요! AI 요약과 자연어 검색은 제가 맡아서 진행할게요. 목요일까지 연결하겠습니다.","time":"2026-11-26T10:06:00.000Z"},{"id":"m5","room":"project","name":"정우진","text":"저는 테스트 시나리오 작성을 맡을게요. 금요일 발표 전에 같이 테스트하면 좋겠어요.","time":"2026-11-26T10:08:00.000Z"},{"id":"m6","room":"project","name":"이서연","text":"채팅 화면 UI 디자인 완료했어요! 사이드바는 편안한 올리브 톤으로, 대화에 집중할 수 있게 구성했습니다. ✨","time":"2026-11-26T10:35:00.000Z"},{"id":"m7","room":"project","name":"박준호","text":"디자인 좋네요! 채팅 기능은 지금 구현 중이에요. 메시지 저장까지 연결하고 공유하겠습니다.","time":"2026-11-26T10:37:00.000Z"},{"id":"m8","room":"project","name":"김민지","text":"이번 MVP에서는 파일 업로드는 제외하고, 채팅 · 요약 · 검색에 집중하기로 결정했어요. 모두 이 방향으로 진행해 주세요 🙌","time":"2026-11-26T10:40:00.000Z"},{"id":"m9","room":"project","name":"김민지","text":"출시 전 팀 검수는 목요일 오후 3시에 진행하기로 결정했어요. 이 시간에 각자 맡은 기능을 함께 확인하겠습니다.","time":"2026-11-26T10:42:00.000Z"},{"id":"m10","room":"project","name":"정우진","text":"데모 발표는 금요일 오전 10시에 진행하기로 결정했습니다. 이 시간에 맞춰 발표를 준비하겠습니다.","time":"2026-11-26T10:44:00.000Z"},{"id":"g1","room":"general","name":"김민지","text":"우리 팀의 새로운 작업 공간에 오신 걸 환영해요! 자유롭게 이야기 나눠 주세요. ☕","time":"2026-11-26T10:00:00.000Z"},{"id":"d1","room":"design","name":"이서연","text":"디자인 원칙은 단순함과 편안함으로 정했어요. 올리브 컬러를 포인트로 사용합니다.","time":"2026-11-26T10:10:00.000Z"},{"id":"v1","room":"dev","name":"박준호","text":"개발 관련 질문이나 진행 상황은 이 채널에서 공유해 주세요!","time":"2026-11-26T10:10:00.000Z"}];
+const sampleMessages=[{"id":"m1","room":"project","name":"김민지","text":"좋은 아침이에요! 🌿 이번 주 MVP 진행 상황을 여기서 같이 정리해 봐요. 목요일까지 핵심 기능을 완성하는 게 목표입니다.","time":"2026-12-09T10:00:00.000Z"},{"id":"m2","room":"project","name":"박준호","text":"채팅 기능이랑 메시지 저장은 제가 맡을게요. 수요일까지 구현하겠습니다.","time":"2026-12-09T10:02:00.000Z"},{"id":"m3","room":"project","name":"이서연","text":"저는 채팅 화면 UI 디자인을 담당할게요. 오늘 오후까지 시안 정리해서 공유하겠습니다!","time":"2026-12-09T10:04:00.000Z"},{"id":"m4","room":"project","name":"김민지","text":"좋아요! AI 요약과 자연어 검색은 제가 맡아서 진행할게요. 목요일까지 연결하겠습니다.","time":"2026-12-09T10:06:00.000Z"},{"id":"m5","room":"project","name":"정우진","text":"저는 테스트 시나리오 작성을 맡을게요. 금요일 발표 전에 같이 테스트하면 좋겠어요.","time":"2026-12-09T10:08:00.000Z"},{"id":"m6","room":"project","name":"이서연","text":"채팅 화면 UI 디자인 완료했어요! 사이드바는 편안한 올리브 톤으로, 대화에 집중할 수 있게 구성했습니다. ✨","time":"2026-12-09T10:35:00.000Z"},{"id":"m7","room":"project","name":"박준호","text":"디자인 좋네요! 채팅 기능은 지금 구현 중이에요. 메시지 저장까지 연결하고 공유하겠습니다.","time":"2026-12-09T10:37:00.000Z"},{"id":"m8","room":"project","name":"김민지","text":"이번 MVP에서는 파일 업로드는 제외하고, 채팅 · 요약 · 검색에 집중하기로 결정했어요. 모두 이 방향으로 진행해 주세요 🙌","time":"2026-12-09T10:40:00.000Z"},{"id":"m9","room":"project","name":"김민지","text":"출시 전 팀 검수는 목요일 오후 3시에 진행하기로 결정했어요. 이 시간에 각자 맡은 기능을 함께 확인하겠습니다.","time":"2026-12-09T10:42:00.000Z"},{"id":"m10","room":"project","name":"정우진","text":"데모 발표는 금요일 오전 10시에 진행하기로 결정했습니다. 이 시간에 맞춰 발표를 준비하겠습니다.","time":"2026-12-09T10:44:00.000Z"},{"id":"g1","room":"general","name":"김민지","text":"우리 팀의 새로운 작업 공간에 오신 걸 환영해요! 자유롭게 이야기 나눠 주세요. ☕","time":"2026-12-09T10:00:00.000Z"},{"id":"d1","room":"design","name":"이서연","text":"디자인 원칙은 단순함과 편안함으로 정했어요. 올리브 컬러를 포인트로 사용합니다.","time":"2026-12-09T10:10:00.000Z"},{"id":"v1","room":"dev","name":"박준호","text":"개발 관련 질문이나 진행 상황은 이 채널에서 공유해 주세요!","time":"2026-12-09T10:10:00.000Z"}];
 const reply=(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers}});
 const fault=(code,status=400)=>Object.assign(new Error(code),{status});
 const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))).map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -190,11 +190,27 @@ async function handleAccount(request,db,action,env){
  try{await db.batch(statements)}catch(error){if(/unique|constraint/i.test(error.message))throw fault('nickname_taken',409);throw error}
  return reply({account:{id,name:display,role:'user'}},201,{'Set-Cookie':sessionCookie(token)});
 }
-async function handleAdmin(request,db,action){
+async function handleAdmin(request,db,action,env){
  const s=await session(request,db);if(s.account.role!=='admin')throw fault('admin_required',403);
  if(action==='users'&&request.method==='GET'){
   const rows=(await db.prepare('SELECT a.id,a.name,a.role,a.created_at, (SELECT COUNT(*) FROM chat_account_sessions x WHERE x.account_id=a.id AND x.expires_at>?) AS active_sessions FROM chat_accounts a ORDER BY a.created_at DESC LIMIT 1000').bind(Date.now()).all()).results;
   return reply({users:rows.map(row=>({id:row.id,name:row.name,role:row.role,createdAt:row.created_at,activeSessions:row.active_sessions}))});
+ }
+ if(action==='reset-conversations'&&request.method==='POST'){
+  const data=await readBody(request);if(data.confirm!=='RESET_CONVERSATIONS_KEEP_ACCOUNTS')throw fault('reset_confirmation_required',400);
+  const document={...emptyDocument(),resetId:crypto.randomUUID()};
+  const result=await db.batch([
+   db.prepare('SELECT storage_key FROM chat_files'),
+   db.prepare('DELETE FROM chat_messages'),
+   db.prepare('DELETE FROM chat_files'),
+   db.prepare("DELETE FROM chat_documents WHERE room_id NOT IN ('team','demo')"),
+   db.prepare("DELETE FROM chat_members WHERE room_id NOT IN ('team','demo')"),
+   db.prepare("DELETE FROM chat_rooms WHERE id NOT IN ('team','demo')"),
+   db.prepare('UPDATE chat_documents SET body=?,revision=revision+1,lock_token=NULL,lock_until=0').bind(JSON.stringify(document))
+  ]);
+  const keys=result[0].results.map(row=>row.storage_key);let fileCleanupFailures=0;
+  for(let i=0;i<keys.length;i+=100){const chunk=keys.slice(i,i+100);try{if(!env.SECRETS_BUCKET)throw Error();await env.SECRETS_BUCKET.delete(chunk)}catch{fileCleanupFailures+=chunk.length}}
+  return reply({reset:true,messagesDeleted:result[1].meta.changes,filesDeleted:result[2].meta.changes,roomsDeleted:result[5].meta.changes,fileCleanupFailures});
  }
  if(action==='delete'&&request.method==='POST'){
   const data=await readBody(request);if(typeof data.accountId!=='string')throw fault('invalid_account');await throttle(db,'admin-delete:'+s.account.id,30,600000);
@@ -247,10 +263,10 @@ async function sharedAI(request,env,data,kind){
  finally{await db.prepare('UPDATE chat_documents SET lock_token=NULL,lock_until=0 WHERE room_id=? AND lock_token=?').bind(room,token).run()}
 }
 async function handleRooms(request,env){
- const url=new URL(request.url),path=url.pathname,admin=path.match(/^\/api\/admin\/(users|delete)$/),auth=path.match(/^\/api\/auth\/(me|register|login|logout|rename)$/),ai=['/api/summary','/api/ai'].includes(path),route=path==='/api/rooms'||path.startsWith('/api/rooms/');
+ const url=new URL(request.url),path=url.pathname,admin=path.match(/^\/api\/admin\/(users|delete|reset-conversations)$/),auth=path.match(/^\/api\/auth\/(me|register|login|logout|rename)$/),ai=['/api/summary','/api/ai'].includes(path),route=path==='/api/rooms'||path.startsWith('/api/rooms/');
  if(!route&&!ai&&!auth&&!admin)return null;if(!env.DB)return route?reply({error:'shared_storage_unavailable'},503):null;
  try{
-  await initialize(env.DB);const db=env.DB;if(auth)return await handleAccount(request,db,auth[1],env);if(admin)return await handleAdmin(request,db,admin[1]);await session(request,db);
+  await initialize(env.DB);const db=env.DB;if(auth)return await handleAccount(request,db,auth[1],env);if(admin)return await handleAdmin(request,db,admin[1],env);await session(request,db);
   if(ai){if(request.method!=='POST')return null;const data=await readBody(request.clone());const exists=typeof data.room==='string'&&await db.prepare('SELECT id FROM chat_rooms WHERE id=?').bind(data.room).first();if(!exists)return null;return await sharedAI(request,env,data,path==='/api/summary'?'summary':'search')}
   if(path==='/api/rooms'&&request.method==='GET'){
    const rows=(await db.prepare('SELECT r.*, (SELECT COUNT(*) FROM chat_members m JOIN chat_accounts a ON a.session_id=m.session_id WHERE m.room_id=r.id) AS member_count, (SELECT COUNT(*) FROM chat_messages x WHERE x.room_id=r.id) AS message_count FROM chat_rooms r ORDER BY r.demo DESC,r.created_at DESC LIMIT 100').all()).results;

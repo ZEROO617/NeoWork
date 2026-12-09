@@ -111,11 +111,27 @@ async function handleAccount(request,db,action,env){
  try{await db.batch(statements)}catch(error){if(/unique|constraint/i.test(error.message))throw fault('nickname_taken',409);throw error}
  return reply({account:{id,name:display,role:'user'}},201,{'Set-Cookie':sessionCookie(token)});
 }
-async function handleAdmin(request,db,action){
+async function handleAdmin(request,db,action,env){
  const s=await session(request,db);if(s.account.role!=='admin')throw fault('admin_required',403);
  if(action==='users'&&request.method==='GET'){
   const rows=(await db.prepare('SELECT a.id,a.name,a.role,a.created_at, (SELECT COUNT(*) FROM chat_account_sessions x WHERE x.account_id=a.id AND x.expires_at>?) AS active_sessions FROM chat_accounts a ORDER BY a.created_at DESC LIMIT 1000').bind(Date.now()).all()).results;
   return reply({users:rows.map(row=>({id:row.id,name:row.name,role:row.role,createdAt:row.created_at,activeSessions:row.active_sessions}))});
+ }
+ if(action==='reset-conversations'&&request.method==='POST'){
+  const data=await readBody(request);if(data.confirm!=='RESET_CONVERSATIONS_KEEP_ACCOUNTS')throw fault('reset_confirmation_required',400);
+  const document={...emptyDocument(),resetId:crypto.randomUUID()};
+  const result=await db.batch([
+   db.prepare('SELECT storage_key FROM chat_files'),
+   db.prepare('DELETE FROM chat_messages'),
+   db.prepare('DELETE FROM chat_files'),
+   db.prepare("DELETE FROM chat_documents WHERE room_id NOT IN ('team','demo')"),
+   db.prepare("DELETE FROM chat_members WHERE room_id NOT IN ('team','demo')"),
+   db.prepare("DELETE FROM chat_rooms WHERE id NOT IN ('team','demo')"),
+   db.prepare('UPDATE chat_documents SET body=?,revision=revision+1,lock_token=NULL,lock_until=0').bind(JSON.stringify(document))
+  ]);
+  const keys=result[0].results.map(row=>row.storage_key);let fileCleanupFailures=0;
+  for(let i=0;i<keys.length;i+=100){const chunk=keys.slice(i,i+100);try{if(!env.SECRETS_BUCKET)throw Error();await env.SECRETS_BUCKET.delete(chunk)}catch{fileCleanupFailures+=chunk.length}}
+  return reply({reset:true,messagesDeleted:result[1].meta.changes,filesDeleted:result[2].meta.changes,roomsDeleted:result[5].meta.changes,fileCleanupFailures});
  }
  if(action==='delete'&&request.method==='POST'){
   const data=await readBody(request);if(typeof data.accountId!=='string')throw fault('invalid_account');await throttle(db,'admin-delete:'+s.account.id,30,600000);
@@ -168,10 +184,10 @@ async function sharedAI(request,env,data,kind){
  finally{await db.prepare('UPDATE chat_documents SET lock_token=NULL,lock_until=0 WHERE room_id=? AND lock_token=?').bind(room,token).run()}
 }
 export async function handleRooms(request,env){
- const url=new URL(request.url),path=url.pathname,admin=path.match(/^\/api\/admin\/(users|delete)$/),auth=path.match(/^\/api\/auth\/(me|register|login|logout|rename)$/),ai=['/api/summary','/api/ai'].includes(path),route=path==='/api/rooms'||path.startsWith('/api/rooms/');
+ const url=new URL(request.url),path=url.pathname,admin=path.match(/^\/api\/admin\/(users|delete|reset-conversations)$/),auth=path.match(/^\/api\/auth\/(me|register|login|logout|rename)$/),ai=['/api/summary','/api/ai'].includes(path),route=path==='/api/rooms'||path.startsWith('/api/rooms/');
  if(!route&&!ai&&!auth&&!admin)return null;if(!env.DB)return route?reply({error:'shared_storage_unavailable'},503):null;
  try{
-  await initialize(env.DB);const db=env.DB;if(auth)return await handleAccount(request,db,auth[1],env);if(admin)return await handleAdmin(request,db,admin[1]);await session(request,db);
+  await initialize(env.DB);const db=env.DB;if(auth)return await handleAccount(request,db,auth[1],env);if(admin)return await handleAdmin(request,db,admin[1],env);await session(request,db);
   if(ai){if(request.method!=='POST')return null;const data=await readBody(request.clone());const exists=typeof data.room==='string'&&await db.prepare('SELECT id FROM chat_rooms WHERE id=?').bind(data.room).first();if(!exists)return null;return await sharedAI(request,env,data,path==='/api/summary'?'summary':'search')}
   if(path==='/api/rooms'&&request.method==='GET'){
    const rows=(await db.prepare('SELECT r.*, (SELECT COUNT(*) FROM chat_members m JOIN chat_accounts a ON a.session_id=m.session_id WHERE m.room_id=r.id) AS member_count, (SELECT COUNT(*) FROM chat_messages x WHERE x.room_id=r.id) AS message_count FROM chat_rooms r ORDER BY r.demo DESC,r.created_at DESC LIMIT 100').all()).results;
